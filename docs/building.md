@@ -67,7 +67,7 @@ Git is also used by the publication regression tests when rebuilding a source ki
 without its original `.git` directory.
 
 On Windows install licensed Visual Studio 2026 with the x64 C++ tools and Windows 11 SDK and open
-an x64 Developer PowerShell. CI pins MSVC 19.51 (toolset 14.51) / SDK 10.0.26100.0.
+an x64 Developer PowerShell. CI pins MSVC 19.52 (toolset 14.52) / SDK 10.0.26100.0.
 On Linux use a C++23 compiler (GCC 13 or newer). Do not cross-build the Windows desktop.
 Visual Studio Community is available for qualifying personal/open-source work;
 Build Tools alone does not establish the required developer license. See
@@ -642,7 +642,7 @@ Gitleaks. Product builds and analyzers then run in parallel. **CI result** requi
 all planned checks, including Windows and Linux coverage, before publication.
 Documentation-only runs permit explicit skips; unrelated unexpected skips fail.
 
-Windows uses `windows-2025-vs2026`, MSVC 14.51 x64, SDK 10.0.26100.0 and static
+Windows uses `windows-2025`, MSVC 14.52 x64, SDK 10.0.26100.0 and static
 Qt with the WinRT backend. Linux uses `ubuntu-24.04`. CMake/Ninja and dependencies
 are pinned in `cmake/Dependencies.cmake`, and actual image/toolchain versions are
 recorded in job summaries. Actions are pinned to commit hashes; Dependabot proposes

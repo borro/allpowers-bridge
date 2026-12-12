@@ -218,7 +218,7 @@ use the normal first-successful-save policy. Analysis results and Cppcheck work
 data are never cached. Existing Qt/Arduino/WDK cache keys are unchanged.
 
 Linux uses `ubuntu-24.04` with GCC 13 (LLVM 18 for Mull/fuzz); Windows uses
-`windows-2025-vs2026`, x64 MSVC, static CRT
+`windows-2025`, x64 MSVC, static CRT
 and WinRT. `cmake/Dependencies.cmake` supplies the pinned CMake, Ninja, toolset and
 SDK versions. Job summaries record the actual image and toolchain versions.
 Hosted image labels are maintained images, not immutable VM snapshots.

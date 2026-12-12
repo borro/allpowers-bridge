@@ -4,6 +4,7 @@
 #include "esp32-hal-tinyusb.h"
 #include <BLEDevice.h>
 #include <BLEScan.h>
+#include "StationRadio.h"
 #include "Telemetry.h"
 #include "RuntimeProfile.h"
 #include "HidPumpBudget.h"
@@ -32,6 +33,7 @@ static UpsReport lastValidUps={};
 static StationIdentity stationIdentity;
 static bool bleReady=false, connected=false;
 static int stationRssi=-127;
+static BleLink::Snapshot stationRadio;
 static uint32_t scanRounds=0, advertisements=0;
 static std::atomic<bool> requestBoot{false}, requestRestart{false};
 static std::atomic<bool> usbStarted{false};
@@ -371,14 +373,16 @@ class ClientEvents:public BLEClientCallbacks {
     const uint8_t *address=peer.getNative();
     const uint8_t gattInterface=client->getGattcIf();const auto backend=BleDisconnects::Backend::Bluedroid;
 #endif
-    portENTER_CRITICAL(&dataLock);connected=true;bleConnects++;
+    portENTER_CRITICAL(&dataLock);connected=true;bleConnects++;stationRadio={};
     bleDisconnectLog.connected(gattInterface,client->getConnId(),address,activeConnectionToken,backend);
     portEXIT_CRITICAL(&dataLock);
   }
   void onDisconnect(BLEClient*)override{
     const uint32_t now=millis();const uint64_t uptimeMs=uint64_t(esp_timer_get_time())/1000;
     portENTER_CRITICAL(&dataLock);
-    bleDisconnectLog.disconnected({uptimeMs,now-telemetry.mainAt,now-telemetry.settingsAt,telemetry.mainSeen,telemetry.settingsSeen,int8_t(stationRssi)});
+    const int8_t linkRssi=stationRadio.live(now)?stationRadio.link.rssi:BleLink::Unknown;
+    bleDisconnectLog.disconnected({uptimeMs,now-telemetry.mainAt,now-telemetry.settingsAt,telemetry.mainSeen,telemetry.settingsSeen,int8_t(stationRssi),linkRssi});
+    stationRadio={};
     connected=false;bleDrops++;activeRx=nullptr;telemetry.mainSeen=false;telemetry.settingsSeen=false;connectionState="DISCONNECTED";portEXIT_CRITICAL(&dataLock);
   }
 } clientEvents;
@@ -415,7 +419,7 @@ static void statusRequest(BLERemoteCharacteristic *tx) {
   auto request=AllpowersModels::readOnlyPoll(model);
   if(request.length&&request.length<=16){uint8_t bytes[16];memcpy(bytes,request.bytes,request.length);tx->writeValue(bytes,request.length,tx->canWrite());}
 }
-static void scanNearby(BLEScan *scan,uint32_t seconds){
+static uint32_t scanNearby(BLEScan *scan,uint32_t seconds){
   portENTER_CRITICAL(&dataLock);scanning=true;scanRequested=false;portEXIT_CRITICAL(&dataLock);
   BLEScanResults *found=scan->start(seconds,false);uint32_t now=millis();
   if(found){
@@ -436,11 +440,14 @@ static void scanNearby(BLEScan *scan,uint32_t seconds){
   }
   scan->clearResults();
   portENTER_CRITICAL(&dataLock);deviceCatalog.prune(now,connected?stationIdentity.address:nullptr);scanning=false;portEXIT_CRITICAL(&dataLock);
+  return now;
 }
 static void bleTask(void*) {
   if(!BLEDevice::init("R2500 USB UPS")){bleStartupFailed=true;vTaskDelete(nullptr);return;}
 #if defined(CONFIG_NIMBLE_ENABLED)
   BLEDevice::setCustomGapHandler(DisconnectReasonEvents::receive);
+  BleLink::StationRadio::prepare();
+  BleLink::CodedGuard codedGuard;
 #else
   BLEDevice::setCustomGattcHandler(DisconnectReasonEvents::receive);
 #endif
@@ -448,17 +455,29 @@ static void bleTask(void*) {
   BLEScan *scan=BLEDevice::getScan();BLEClient *client=BLEDevice::createClient();
   if(!scan||!client){bleStartupFailed=true;vTaskDelete(nullptr);return;}
   scan->setActiveScan(true);scan->setInterval(160);scan->setWindow(80);client->setClientCallbacks(&clientEvents);
+  bool fastRetry=false;
   for(;;){
     RuntimeProfile::sampleStack(RuntimeProfile::StackTask::BleWorker);
     if(requestBoot||requestRestart){vTaskDelay(pdMS_TO_TICKS(100));continue;}
-    scanNearby(scan,3);uint32_t revision;auto target=targetSnapshot(revision);StationPicker::Entry candidate;bool found=false;
+    portENTER_CRITICAL(&dataLock);
+    auto plan=BleLink::scanPlan(fastRetry,pickerOpen||scanRequested,activeRevision==targetRevision);
+    portEXIT_CRITICAL(&dataLock);
+    fastRetry=false;
+    scan->setWindow(plan.windowMs);
+    const uint32_t scanAt=scanNearby(scan,plan.seconds);
+    scan->setWindow(80);
+    uint32_t revision;auto target=targetSnapshot(revision);StationPicker::Entry candidate;bool found=false;
     portENTER_CRITICAL(&dataLock);
     int index=deviceCatalog.find(target.identity.address);
-    if(index>=0){candidate=deviceCatalog.snapshot(uint8_t(index)).entries[0];found=candidate.connectable;}
+    if(index>=0){
+      candidate=deviceCatalog.snapshot(uint8_t(index)).entries[0];
+      found=candidate.connectable&&candidate.seenAt==scanAt;
+    }
     portEXIT_CRITICAL(&dataLock);
     if(found&&!requestBoot&&!requestRestart){
       target=StationPicker::targetOf(candidate);
       portENTER_CRITICAL(&dataLock);
+      if(revision!=targetRevision){portEXIT_CRITICAL(&dataLock);continue;}
       activeRevision=revision;uint32_t token=++activeConnectionToken;activeRx=nullptr;
       activeModel=AllpowersModels::Model(target.model);stationIdentity=target.identity;stationRssi=candidate.rssi;
       telemetry.mainSeen=telemetry.settingsSeen=false;telemetry.known=0;telemetry.protocol=target.model;
@@ -466,6 +485,21 @@ static void bleTask(void*) {
       portEXIT_CRITICAL(&dataLock);
       bool ok=client->connect(BLEAddress(target.identity.address),target.addressType,10000);
       if(ok){
+#if defined(CONFIG_NIMBLE_ENABLED)
+        BleLink::StationRadio radio(client->getConnId());
+        BleLink::Session session;
+        codedGuard.select(revision);
+        auto sampleLink=[&](uint32_t now,bool fresh){
+          if(!session.due(now)||requestBoot||requestRestart)return;
+          auto sample=session.sample(radio,codedGuard,now,fresh);
+          portENTER_CRITICAL(&dataLock);
+          if(connected&&activeConnectionToken==token&&targetRevision==revision)stationRadio=sample;
+          portEXIT_CRITICAL(&dataLock);
+        };
+        // A marginal link can drop during service discovery, before any
+        // notification arrives. Request supervision first, defer PHY changes.
+        sampleLink(millis(),false);
+#endif
         // BLEClient caches services across connections. Discover afresh so a
         // newly selected peripheral never receives the prior peer's handles.
         client->getServices();
@@ -474,36 +508,45 @@ static void bleTask(void*) {
         auto *tx=service?service->getCharacteristic(AllpowersModels::kWriteUuid):nullptr;
         bool subscribed=rx&&rx->canNotify();
         if(subscribed){
-          portENTER_CRITICAL(&dataLock);if(revision==targetRevision)activeRx=rx;portEXIT_CRITICAL(&dataLock);
+          portENTER_CRITICAL(&dataLock);if(connected&&revision==targetRevision)activeRx=rx;portEXIT_CRITICAL(&dataLock);
           rx->registerForNotify([revision,token](BLERemoteCharacteristic *sender,uint8_t *bytes,size_t n,bool notify){notifyStation(sender,bytes,n,notify,revision,token);});
           vTaskDelay(pdMS_TO_TICKS(500));statusRequest(tx);
         }
-        portENTER_CRITICAL(&dataLock);connectionState=subscribed?"CONNECTED":"NO TELEMETRY";
-        if(!subscribed)noUpsProfile=true;
+        portENTER_CRITICAL(&dataLock);
+        if(connected&&revision==targetRevision){
+          connectionState=subscribed?"CONNECTED":"NO TELEMETRY";
+          if(!subscribed)noUpsProfile=true;
+        }
         portEXIT_CRITICAL(&dataLock);
         uint32_t currentRevision;targetSnapshot(currentRevision);
         if(currentRevision==revision&&!requestBoot&&!requestRestart)rememberTarget(target,revision);
         uint32_t since=millis(),keepalive=since,lastScan=since;
         AllpowersCore::TelemetryRecovery recovery;recovery.begin(since);
+        bool hadTelemetry=false,localClose=false;
         while(client->isConnected()){
           RuntimeProfile::sampleStack(RuntimeProfile::StackTask::BleWorker);
           vTaskDelay(pdMS_TO_TICKS(100));uint32_t now=millis(),current;
           portENTER_CRITICAL(&dataLock);current=targetRevision;
           bool complete=telemetryFresh(telemetry,now);
           bool rescan=scanRequested||(pickerOpen&&uint32_t(now-lastScan)>=8000);portEXIT_CRITICAL(&dataLock);
-          if(current!=revision){disconnectStation(client,BleDisconnects::Request::TargetChanged,token);break;}
+          if(current!=revision){localClose=true;disconnectStation(client,BleDisconnects::Request::TargetChanged,token);break;}
           if(requestBoot||requestRestart)continue;
+          hadTelemetry|=complete;
+#if defined(CONFIG_NIMBLE_ENABLED)
+          sampleLink(now,complete);
+#endif
           if(rescan){scanNearby(scan,2);lastScan=millis();}
           if(subscribed&&uint32_t(now-keepalive)>=AllpowersCore::kPollIntervalMs){statusRequest(tx);keepalive=now;}
           recovery.observe(now,complete);
           // Main-only/settings-only traffic and a missing Notify RX must not
           // keep an unusable connection alive forever. Poll first, reconnect
           // after the bounded grace period even when no first snapshot arrived.
-          if(recovery.reconnectDue(now)){disconnectStation(client,BleDisconnects::Request::TelemetryTimeout,token);break;}
+          if(recovery.reconnectDue(now)){localClose=true;disconnectStation(client,BleDisconnects::Request::TelemetryTimeout,token);break;}
         }
+        fastRetry=hadTelemetry&&!localClose;
       }else{portENTER_CRITICAL(&dataLock);connectionState="CONNECT FAILED";portEXIT_CRITICAL(&dataLock);}
     }
-    vTaskDelay(pdMS_TO_TICKS(500));
+    vTaskDelay(pdMS_TO_TICKS(fastRetry?100:500));
   }
 }
 static const char *resetReasonName(){
@@ -518,6 +561,7 @@ static DiagnosticData diagnosticsSnapshot(){
   DiagnosticData d;d.version=ADAPTER_VERSION;
   portENTER_CRITICAL(&dataLock);
   d.telemetry=telemetry;d.station=stationIdentity;d.bleConnected=connected;d.scanRssi=stationRssi;
+  d.radio=stationRadio;
   d.connects=bleConnects;d.drops=bleDrops;strlcpy(d.phase,connectionState,sizeof(d.phase));
   d.bleDisconnects=bleDisconnectLog.snapshot();
   portEXIT_CRITICAL(&dataLock);
@@ -534,6 +578,9 @@ static size_t diagnosticText(uint8_t *out,size_t capacity){
     used+=snprintf(body+used,sizeof(body)-used,"%s{\"label\":\"%s\",\"value\":\"%s\",\"tone\":%u}",i?",":"",r.label,r.value,unsigned(r.tone));
   }
   if(used>=sizeof(body)-3)return 0;
+  const int radio=BleLink::appendRows(body+used,sizeof(body)-used-3,d.radio,d.nowMs);
+  if(radio<0)return 0;
+  used+=size_t(radio);
   const int extra=BleDisconnects::appendDiagnosticRows(body+used,sizeof(body)-used-3,d.bleDisconnects);
   if(extra<0)return 0;
   used+=size_t(extra);

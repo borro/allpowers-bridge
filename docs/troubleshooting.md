@@ -16,11 +16,25 @@ devices. A listed advertiser is not proof of a working GATT connection or
 supported telemetry. See [Bluetooth and models](BLUETOOTH.md). **F5** scans;
 **Disconnect** cancels pending discovery/reconnection.
 
+On Waveshare and Pocket, open the diagnostics page to see the connection RSSI
+in the heading. The BLE worker samples roughly once a second while available.
+In USB Monitor, compare `LINK DBM` with and without the obstruction. Values
+closer to zero indicate a stronger signal from the station. A missing reading
+or a sample at least three seconds old displays as `--` over USB and disappears
+from the heading. `SCAN DBM` is the advertisement seen before connecting.
+
+USB diagnostics also show the controller's configured `BLE TX DBM`, negotiated
+`BLE TIMEOUT MS` and `BLE PHY TX/RX` (board transmit/receive). Check these
+values after telemetry starts. For example, `1M/1M` means the link is using
+the standard 1 Mbps PHY in both directions. See [board connection settings](BLUETOOTH.md#board-connection-settings).
+
 Board firmware keeps the last eight established BLE disconnections in RAM until
 the next reboot. In USB Monitor diagnostics (or a read-only `DIAG` response),
 `BLE DROP <sequence>` rows retain the stack name, raw 16-bit disconnect reason and its name,
 64-bit board uptime in milliseconds, connection token and peer address, ages of
-the last main/settings packets, and the last scan RSSI (not live link RSSI).
+the last main/settings packets, the last scan RSSI (`scan_dbm`) and the recent
+controller sample (`link_dbm`, or `--` when unavailable). That last sample
+can predate a fade. It does not measure the strength of packets that were lost.
 `request=telemetry_timeout` or `target_changed` identifies a firmware request;
 `request=none` means no application-requested close was recorded, not proof that
 the peer initiated it. `CONNECTION_TIMEOUT` is a link supervision timeout, not a
@@ -28,8 +42,8 @@ diagnosis of interference or distance. `UNAVAILABLE` differs from raw code zero.
 NimBLE HCI errors retain their `0x200` offset (for example `0x0208` is HCI timeout
 `0x08`); NimBLE host errors are decoded separately, not as HCI reason codes.
 Records survive reconnection and station changes, but are not written to NVS or
-the telemetry archive. The USB maintenance/update path and reconnect policy are
-unchanged. Remove peer addresses before sharing diagnostics publicly.
+the telemetry archive. The USB maintenance/update path is unchanged.
+Remove peer addresses before sharing diagnostics publicly.
 
 ## Readings are stale, unknown or incomplete
 

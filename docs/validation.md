@@ -2,6 +2,31 @@
 
 [Documentation](README.md)
 
+## BLE connection settings on Waveshare — 2026-12-12
+
+Both ESP32-S3 targets built and relinked in Linux. All 33 Linux tests passed,
+including the new simulated radio checks. The 12 selected Windows checks
+passed, including the 23 desktop tests. CPack verified the packed applications.
+The offline image contract suite passed all 12 tests.
+
+The registered Waveshare received one working-tree update from 0.7.3.
+The installed application matched the saved release image. The maintenance
+descriptor, handler, registration and compatible rollback were checked before
+writing. Independent physical BOOT/RESET recovery had previously been verified
+on this unit. All four segments verified. The maintenance HID responded after
+restart and Windows reported a healthy HID UPS. The board reconnected to the
+same R2500 V2. All 2,876 overlapping archive records matched byte for byte
+as four new records rotated into the full 2,880-record history.
+
+Over 100 one-second USB samples, the controller reported +18 dBm, a 10 s
+supervision timeout and Coded PHY in both directions. The valid frame count
+increased by 224. No disconnects, invalid frames or HID send errors occurred
+during this observation, which included a brief obstruction. Sampled main
+and settings ages peaked at 1.5 s. RSSI also varied outside the obstruction
+window. The run did not isolate the effect of any single setting or measure
+radiated power, long-term reliability or recovery from a real disconnect.
+Pocket was not flashed.
+
 ## Focused Windows identity builds — 2026-11-03
 
 The identity regression previously built the desktop test executables as part of

@@ -88,7 +88,7 @@ Monitor и виджет накапливают новые точки локал�
 - [Первый запуск](docs/getting-started.md) — загрузка, подключение и подготовка платы.
 - [Приложения Windows](docs/windows-apps.md) — языки, графики, виджет, хранение данных и диагностика.
 - [Совместный доступ через USB HID](docs/usb-monitor.md) — Monitor и Widget независимо читают один адаптер, включая архив. CDC рабочей прошивки удалён; служебный HID и обновление через ROM сохранены.
-- [Диагностика обрывов Bluetooth](docs/troubleshooting.md#bluetooth-is-busy-or-the-station-is-missing) — плата хранит восемь причин отключения до перезагрузки; они доступны в USB-диагностике Monitor.
+- [Диагностика связи Bluetooth](docs/troubleshooting.md#bluetooth-is-busy-or-the-station-is-missing) — плата показывает текущий уровень сигнала. В USB-диагностике Monitor также видны параметры связи и последние восемь обрывов с момента включения.
 - [Постоянные журналы ПК](docs/troubleshooting.md#widget-is-not-visible-or-its-language-did-not-change) — Monitor и Widget сохраняют сбои USB/BLE, свежесть данных и события работы приложения; папка журналов открывается из меню виджета в трее.
 - [Устранение неполадок](docs/troubleshooting.md) — подключение, устаревшие показания и пропуски истории.
 - [Оглавление документации](docs/README.md) — платы, протокол USB, восстановление и справочник.

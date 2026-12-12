@@ -50,6 +50,7 @@ struct Context {
   uint32_t mainAgeMs=0,settingsAgeMs=0;
   bool mainSeen=false,settingsSeen=false;
   int8_t scanRssi=-127;
+  int8_t linkRssi=127;
 };
 struct Event {
   Context context;
@@ -108,14 +109,16 @@ inline int appendDiagnosticRows(char *out,size_t capacity,const Snapshot &snapsh
   size_t used=0;
   for(uint8_t i=0;i<snapshot.count&&i<kCapacity;++i){
     const auto &e=snapshot.events[i];char mainAge[16]="unseen",settingsAge[16]="unseen",reason[12]="unavailable";
+    char linkRssi[8]="--";
+    if(e.context.linkRssi!=127)snprintf(linkRssi,sizeof(linkRssi),"%d",int(e.context.linkRssi));
     if(e.context.mainSeen)snprintf(mainAge,sizeof(mainAge),"%lu",(unsigned long)e.context.mainAgeMs);
     if(e.context.settingsSeen)snprintf(settingsAge,sizeof(settingsAge),"%lu",(unsigned long)e.context.settingsAgeMs);
     if(e.reasonKnown)snprintf(reason,sizeof(reason),"0x%04X",unsigned(e.reason));
     const int n=snprintf(out+used,capacity-used,
-      ",{\"label\":\"BLE DROP %lu\",\"value\":\"stack=%s up_ms=%llu conn=%lu peer=%02X:%02X:%02X:%02X:%02X:%02X reason=%s %s request=%s main_ms=%s cfg_ms=%s scan_dbm=%d\",\"tone\":3}",
+      ",{\"label\":\"BLE DROP %lu\",\"value\":\"stack=%s up_ms=%llu conn=%lu peer=%02X:%02X:%02X:%02X:%02X:%02X reason=%s %s request=%s main_ms=%s cfg_ms=%s scan_dbm=%d link_dbm=%s\",\"tone\":3}",
       (unsigned long)e.sequence,e.backend==Backend::Nimble?"nimble":"bluedroid",(unsigned long long)e.context.uptimeMs,(unsigned long)e.connection,
       unsigned(e.peer[0]),unsigned(e.peer[1]),unsigned(e.peer[2]),unsigned(e.peer[3]),unsigned(e.peer[4]),unsigned(e.peer[5]),
-      reason,e.reasonKnown?reasonName(e.backend,e.reason):"UNAVAILABLE",requestName(e.requested),mainAge,settingsAge,int(e.context.scanRssi));
+      reason,e.reasonKnown?reasonName(e.backend,e.reason):"UNAVAILABLE",requestName(e.requested),mainAge,settingsAge,int(e.context.scanRssi),linkRssi);
     // Negative snprintf results convert above any valid buffer size on our
     // targets; the same comparison rejects errors and missing terminator space.
     if(size_t(n)>=capacity-used)return -1;

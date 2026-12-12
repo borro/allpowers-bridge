@@ -45,7 +45,7 @@ inline void diagnosticReasons(){
   for(const auto &reason:reasons)for(const auto &intent:intents)for(bool rawFirst:{false,true}){
     Log log;log.connected(1,2,peer,7,reason.backend);log.request(intent.value);
     if(rawFirst)assert(log.reason(1,2,peer,reason.raw));
-    log.disconnected({12345,20,100,true,true,-89});
+    log.disconnected({12345,20,100,true,true,-89,-96});
     if(!rawFirst)assert(log.reason(1,2,peer,reason.raw));
     // Reconnection must preserve the previous event, reason and request even
     // after the active binding has moved to another connection.
@@ -60,7 +60,7 @@ inline void diagnosticReasons(){
     assert(strstr(output,expected));
     assert(strstr(output,reason.backend==Backend::Nimble?"stack=nimble":"stack=bluedroid"));
     assert(strstr(output,"up_ms=12345 conn=7 peer=02:00:00:00:00:01"));
-    assert(strstr(output,"main_ms=20 cfg_ms=100 scan_dbm=-89"));
+    assert(strstr(output,"main_ms=20 cfg_ms=100 scan_dbm=-89 link_dbm=-96"));
     assert(!strstr(output,"unavailable"));
   }
 }
@@ -130,7 +130,7 @@ inline void run(){
   // Worst-width values fit the mailbox and desktop's 256-character values.
   for(auto &event:s.events){
     event.sequence=UINT32_MAX;event.connection=UINT32_MAX;
-    event.context={UINT64_MAX,UINT32_MAX,UINT32_MAX,true,true,-128};
+    event.context={UINT64_MAX,UINT32_MAX,UINT32_MAX,true,true,-128,-127};
     event.reason=0x16;event.requested=Request::TelemetryTimeout;
   }
   std::array<char,4096> output{};
@@ -159,8 +159,10 @@ inline void run(){
   assert(appendDiagnosticRows(bounded.data(),0,s)==-1);
   Snapshot empty;assert(appendDiagnosticRows(bounded.data(),0,empty)==0);
   s.count=1;s.events[0].reasonKnown=false;s.events[0].context.mainSeen=s.events[0].context.settingsSeen=false;
+  s.events[0].context.linkRssi=127;
   assert(appendDiagnosticRows(output.data(),output.size(),s)>0);
   assert(strstr(output.data(),"reason=unavailable UNAVAILABLE"));
   assert(strstr(output.data(),"main_ms=unseen cfg_ms=unseen"));
+  assert(strstr(output.data(),"link_dbm=--"));
 }
 }

@@ -88,7 +88,7 @@ Chinese. Detailed guides are maintained in English.
 - [Getting started](docs/getting-started.md) — downloads, first connection and board setup.
 - [Windows applications](docs/windows-apps.md) — languages, graphs, Widget, storage and diagnostics.
 - [Shared USB HID](docs/usb-monitor.md) — Monitor and Widget read one adapter independently, including archive export. Application CDC is removed; maintenance HID and the ROM updater remain.
-- [Bluetooth disconnect diagnostics](docs/troubleshooting.md#bluetooth-is-busy-or-the-station-is-missing) — the board retains eight disconnect reasons until reboot; read them in USB Monitor diagnostics.
+- [Bluetooth link diagnostics](docs/troubleshooting.md#bluetooth-is-busy-or-the-station-is-missing) — the board shows live RSSI. USB Monitor also shows the current radio settings and the last eight disconnects since boot.
 - [Persistent PC diagnostics](docs/troubleshooting.md#widget-is-not-visible-or-its-language-did-not-change) — bounded Monitor/Widget journals preserve USB/BLE failures, freshness and application lifecycle; Widget opens their folder from its tray menu.
 - [Troubleshooting](docs/troubleshooting.md) — connection issues, stale readings and history gaps.
 - [Documentation index](docs/README.md) — hardware, USB protocol, recovery and reference material.

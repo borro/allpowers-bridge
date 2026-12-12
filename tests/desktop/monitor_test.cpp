@@ -1416,17 +1416,18 @@ private slots:
     QCOMPARE(usb.diagnostics()["usb_diagnostics"].toObject()["HEAP"].toString(), QString("123456"));
     BleDisconnects::Log drops;
     const uint8_t peer[6]={2,0,0,0,0,1};
-    drops.connected(1,2,peer,7);drops.disconnected({12345,20,100,true,true,-89});
+    drops.connected(1,2,peer,7);drops.disconnected({12345,20,100,true,true,-89,-95});
     QVERIFY(drops.reason(1,2,peer,0x08));
     char diagnosticRows[4096];
     const int rowBytes=BleDisconnects::appendDiagnosticRows(diagnosticRows,sizeof(diagnosticRows),drops.snapshot());
     QVERIFY(rowBytes>0);
     // Production firmware serializer -> actual USB parser -> existing UI data.
-    io->feed("{\"diagnostic\":true,\"rows\":[{\"label\":\"HEAP\",\"value\":\"123456\"}"
+    io->feed("{\"diagnostic\":true,\"rows\":[{\"label\":\"LINK DBM\",\"value\":\"-78\"}"
              +QByteArray(diagnosticRows,rowBytes)+"]}\n");
+    QCOMPARE(usb.diagnostics()["usb_diagnostics"].toObject()["LINK DBM"].toString(), QString("-78"));
     const auto drop=usb.diagnostics()["usb_diagnostics"].toObject()["BLE DROP 1"].toString();
     QVERIFY(drop.contains("up_ms=12345")&&drop.contains("reason=0x0008 CONNECTION_TIMEOUT"));
-    QVERIFY(drop.contains("request=none")&&drop.contains("main_ms=20 cfg_ms=100 scan_dbm=-89"));
+    QVERIFY(drop.contains("request=none")&&drop.contains("main_ms=20 cfg_ms=100 scan_dbm=-89 link_dbm=-95"));
     const auto receivedBytes = usb.diagnostics()["usb_bytes"].toInteger();
     QVERIFY(receivedBytes > 0);
     QCOMPARE(usb.diagnostics()["usb_status_age_ms"].toInteger(), qint64(0));

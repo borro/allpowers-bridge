@@ -5,6 +5,7 @@
 #include "StationIdentity.h"
 #include "HistoryStore.h"
 #include "BleDisconnectLog.h"
+#include "BleLink.h"
 
 enum class DiagnosticTone:uint8_t {Plain,Dim,Good,Warning,Bad};
 struct DiagnosticData {
@@ -12,6 +13,7 @@ struct DiagnosticData {
   uint32_t resetCode=0,nowMs=0,connects=0,drops=0;
   uint64_t uptimeSeconds=0;
   int scanRssi=-127;
+  BleLink::Snapshot radio;
   bool bleConnected=false,usbMounted=false,cdcOpen=false,upsEnabled=false;
   uint32_t upsGets=0,upsSent=0,upsFailed=0,heapFree=0,heapMin=0,psramFree=0;
   Telemetry telemetry;StationIdentity station;HistoryStats log;
@@ -39,7 +41,8 @@ inline DiagnosticView diagnosticView(const DiagnosticData &d){
     else row(label,ms<=15000?DiagnosticTone::Good:DiagnosticTone::Bad,"%lu.%luS",(unsigned long)(ms/1000),(unsigned long)((ms%1000)/100));
   };
   auto &s=d.telemetry;bool fresh=telemetryFresh(s,d.nowMs);
-  snprintf(v.heading,sizeof(v.heading),"DIAG %c",d.version);
+  if(d.radio.live(d.nowMs))snprintf(v.heading,sizeof(v.heading),"DIAG %c %ddBm",d.version,int(d.radio.link.rssi));
+  else snprintf(v.heading,sizeof(v.heading),"DIAG %c",d.version);
   snprintf(v.footer,sizeof(v.footer),"BOOT %lu CLK %s",(unsigned long)d.log.session,d.log.clockSynced?"YES":"NO");
   row("NAME",d.bleConnected?DiagnosticTone::Plain:DiagnosticTone::Dim,"%s",d.station.name[0]?d.station.name:"--");
   row("MAC",d.bleConnected?DiagnosticTone::Plain:DiagnosticTone::Dim,"%s",d.station.address[0]?d.station.address:"--");

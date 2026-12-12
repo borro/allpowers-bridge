@@ -38,3 +38,27 @@ update a new peer. Actual connection requires the expected GATT characteristics.
 
 Some stations accept a single client: leave the desktop disconnected while a USB
 adapter owns the connection. No hardware connection was switched during cleanup.
+
+## Board connection settings
+
+The ESP32-S3 firmware requests +18 dBm during active scanning, initiation and
+on each connection. This affects transmissions from the board only. The board
+requests a 10 s supervision timeout when the negotiated value is shorter,
+preserving interval and latency. It checks the result and makes at most three
+attempts per connection, spaced at least three seconds apart. A longer timeout
+can bridge a brief interruption but also delays detection of a lasting outage.
+The 15 s telemetry freshness limit and the 45 s recovery policy still apply.
+
+Once fresh data arrives, the board can request LE Coded PHY (S=8 preferred)
+for that connection. Both radios must support it. A rejection leaves the
+existing PHY in use. The board suppresses further requests for the selected
+station unless it sees Coded in both directions with fresh telemetry at least
+15 seconds after the last request. Changing station or rebooting clears this
+guard. The [USB diagnostics](troubleshooting.md#bluetooth-is-busy-or-the-station-is-missing)
+show the settings reported by the controller.
+
+After an unexpected drop of a working connection, the board scans continuously
+for one second for the same station. Normal three-second scans
+resume after a miss or when the picker is in use. Connection attempts require
+a connectable advertisement from the current scan. These settings do not
+affect the direct Windows Bluetooth client.

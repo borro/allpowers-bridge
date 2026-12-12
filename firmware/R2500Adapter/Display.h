@@ -224,7 +224,7 @@ private:
   }
   void renderDiagnosticsCompact(const DiagnosticData &data,uint8_t part){
     compactStart();auto view=diagnosticView(data);char b[24];
-    snprintf(b,sizeof(b),"DIAG %c %u/4",data.version,part+1);text(2,1,b,1,WHITE);
+    snprintf(b,sizeof(b),"%s %u/4",view.heading,part+1);text(2,1,b,1,WHITE);
     for(unsigned row=0;row<7;++row){unsigned i=part*7+row;if(i>=DiagnosticView::Count)break;auto &r=view.rows[i];
       uint16_t color=r.tone==DiagnosticTone::Good?GREEN:r.tone==DiagnosticTone::Warning?YELLOW:r.tone==DiagnosticTone::Bad?RED:r.tone==DiagnosticTone::Dim?DIM:WHITE;
       text(2,12+row*8,r.label,1,DIM);text(2+(strlen(r.label)+1)*6,12+row*8,r.value,1,color);

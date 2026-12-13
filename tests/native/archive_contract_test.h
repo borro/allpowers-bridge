@@ -80,8 +80,8 @@ inline void run() {
     std::array<char, 128> buffer;
     buffer.fill('#');
     const auto before = buffer;
-    for (uint8_t index : {kStatusRows, uint8_t(255)}) {
-      assert(serializeStatus(snapshot, index, buffer.data(), buffer.size()) == 0);
+    for (unsigned index = kStatusRows; index <= UINT8_MAX; ++index) {
+      assert(serializeStatus(snapshot, uint8_t(index), buffer.data(), buffer.size()) == 0);
       assert(buffer == before); // Invalid rows produce no output, including a terminator.
     }
   }

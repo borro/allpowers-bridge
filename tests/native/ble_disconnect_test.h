@@ -40,7 +40,7 @@ inline void diagnosticReasons(){
   };
   struct Intent {Request value;const char *name;};
   const Intent intents[]={{Request::None,"none"},{Request::TelemetryTimeout,"telemetry_timeout"},
-                          {Request::TargetChanged,"target_changed"}};
+                          {Request::TargetChanged,"target_changed"},{Request{0xff},"none"}};
   const uint8_t peer[6]={2,0,0,0,0,1};
   for(const auto &reason:reasons)for(const auto &intent:intents)for(bool rawFirst:{false,true}){
     Log log;log.connected(1,2,peer,7,reason.backend);log.request(intent.value);

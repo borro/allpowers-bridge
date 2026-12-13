@@ -87,7 +87,7 @@ inline int serializeStatus(const StatusSnapshot &frame,uint8_t index,char *out,s
   case 11:return snprintf(out,capacity,"{\"button_selftest\":%s}\n",buttonPassed?"true":"false");
   case 12:return snprintf(out,capacity,"{\"screen_count\":%u,\"diagnostic_page\":2,\"usb_mounted\":%s,\"ble_connects\":%lu,\"ble_drops\":%lu,\"heap_free\":%lu,\"heap_min\":%lu,\"psram_free\":%lu,\"reset_reason\":%lu}\n",
     frame.screenCount,d.usbMounted?"true":"false",(unsigned long)d.connects,(unsigned long)d.drops,(unsigned long)d.heapFree,(unsigned long)d.heapMin,(unsigned long)d.psramFree,(unsigned long)d.resetCode);
-  default:return 0;
   }
+  return 0;
 }
 }

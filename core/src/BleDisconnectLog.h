@@ -9,11 +9,9 @@ constexpr uint8_t kCapacity=8;
 enum class Request:uint8_t {None,TelemetryTimeout,TargetChanged};
 enum class Backend:uint8_t {Bluedroid,Nimble};
 inline const char *requestName(Request request){
-  switch(request){
-    case Request::TelemetryTimeout:return "telemetry_timeout";
-    case Request::TargetChanged:return "target_changed";
-    default:return "none";
-  }
+  if(request==Request::TelemetryTimeout)return "telemetry_timeout";
+  if(request==Request::TargetChanged)return "target_changed";
+  return "none";
 }
 // ESP-IDF esp_gatt_conn_reason_t values. Keep the full 16-bit raw value,
 // including 0x100/0x101 and codes unknown to this version of the firmware.
@@ -28,8 +26,8 @@ inline const char *reasonName(uint16_t reason){
     case 0x3e:return "FAILED_TO_ESTABLISH";
     case 0x100:return "CONNECTION_CANCELLED";
     case 0x101:return "NO_CONNECTION";
-    default:return "UNRECOGNIZED";
   }
+  return "UNRECOGNIZED";
 }
 inline const char *reasonName(Backend backend,uint16_t reason){
   if(backend==Backend::Bluedroid)return reasonName(reason);
@@ -42,8 +40,8 @@ inline const char *reasonName(Backend backend,uint16_t reason){
     case 12:return "HOST_CONTROLLER_ERROR";
     case 19:return "HOST_HCI_TIMEOUT";
     case 22:return "HOST_NOT_SYNCED";
-    default:return "HOST_ERROR";
   }
+  return "HOST_ERROR";
 }
 struct Context {
   uint64_t uptimeMs=0;

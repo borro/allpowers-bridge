@@ -16,17 +16,15 @@ inline const char *requestName(Request request){
 // ESP-IDF esp_gatt_conn_reason_t values. Keep the full 16-bit raw value,
 // including 0x100/0x101 and codes unknown to this version of the firmware.
 inline const char *reasonName(uint16_t reason){
-  switch(reason){
-    case 0:return "UNKNOWN";
-    case 1:return "L2CAP_FAILURE";
-    case 0x08:return "CONNECTION_TIMEOUT";
-    case 0x13:return "PEER_TERMINATED";
-    case 0x16:return "LOCAL_HOST_TERMINATED";
-    case 0x22:return "LMP_TIMEOUT";
-    case 0x3e:return "FAILED_TO_ESTABLISH";
-    case 0x100:return "CONNECTION_CANCELLED";
-    case 0x101:return "NO_CONNECTION";
-  }
+  if(reason==0)return "UNKNOWN";
+  if(reason==1)return "L2CAP_FAILURE";
+  if(reason==0x08)return "CONNECTION_TIMEOUT";
+  if(reason==0x13)return "PEER_TERMINATED";
+  if(reason==0x16)return "LOCAL_HOST_TERMINATED";
+  if(reason==0x22)return "LMP_TIMEOUT";
+  if(reason==0x3e)return "FAILED_TO_ESTABLISH";
+  if(reason==0x100)return "CONNECTION_CANCELLED";
+  if(reason==0x101)return "NO_CONNECTION";
   return "UNRECOGNIZED";
 }
 inline const char *reasonName(Backend backend,uint16_t reason){
@@ -34,13 +32,11 @@ inline const char *reasonName(Backend backend,uint16_t reason){
   // NimBLE wraps HCI status in BLE_HS_ERR_HCI_BASE (0x200). A host error
   // such as 0x16 NOT_SYNCED is not HCI 0x16 LOCAL_HOST_TERMINATED.
   if(reason>0x200&&reason<=0x2ff)return reasonName(uint16_t(reason-0x200));
-  switch(reason){
-    case 0:return "UNKNOWN";
-    case 11:return "HOST_OS_ERROR";
-    case 12:return "HOST_CONTROLLER_ERROR";
-    case 19:return "HOST_HCI_TIMEOUT";
-    case 22:return "HOST_NOT_SYNCED";
-  }
+  if(reason==0)return "UNKNOWN";
+  if(reason==11)return "HOST_OS_ERROR";
+  if(reason==12)return "HOST_CONTROLLER_ERROR";
+  if(reason==19)return "HOST_HCI_TIMEOUT";
+  if(reason==22)return "HOST_NOT_SYNCED";
   return "HOST_ERROR";
 }
 struct Context {
